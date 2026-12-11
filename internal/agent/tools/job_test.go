@@ -449,7 +449,7 @@ func TestBackgroundJobs_ScopeRefusesToGuess(t *testing.T) {
 	_, err = jobs.Scope(sessionCtx(t, "missing"))
 	require.ErrorContains(t, err, "could not find the session")
 
-	resp, err := NewBashTool(&mockBashPermissionService{Broker: pubsub.NewBroker[permission.PermissionRequest]()}, t.TempDir(), t.TempDir(), &config.Attribution{TrailerStyle: config.TrailerStyleNone}, "test-model", testMaxJobs, shell.CoreutilsTurtle, nil, jobs, nil).
+	resp, err := NewBashTool(&mockBashPermissionService{Broker: pubsub.NewBroker[permission.PermissionRequest]()}, t.TempDir(), t.TempDir(), &config.Attribution{TrailerStyle: config.TrailerStyleNone}, "test-model", testMaxJobs, shell.CoreutilsTurtle, nil, jobs, nil, false).
 		Run(sessionCtx(t, "missing"), fantasy.ToolCall{ID: "1", Name: BashToolName, Input: `{"command":"echo hi","description":"hi"}`})
 	require.NoError(t, err)
 	require.True(t, resp.IsError)
@@ -477,7 +477,7 @@ func (r jobReports) next(wait time.Duration) string {
 // returns the tool's reply and the job's ID.
 func startBackground(t *testing.T, jobs BackgroundJobs, command string) (string, string) {
 	t.Helper()
-	tool := NewBashTool(&mockBashPermissionService{Broker: pubsub.NewBroker[permission.PermissionRequest]()}, t.TempDir(), t.TempDir(), &config.Attribution{TrailerStyle: config.TrailerStyleNone}, "test-model", testMaxJobs, shell.CoreutilsTurtle, nil, jobs, nil)
+	tool := NewBashTool(&mockBashPermissionService{Broker: pubsub.NewBroker[permission.PermissionRequest]()}, t.TempDir(), t.TempDir(), &config.Attribution{TrailerStyle: config.TrailerStyleNone}, "test-model", testMaxJobs, shell.CoreutilsTurtle, nil, jobs, nil, false)
 	input, err := json.Marshal(BashParams{Command: command, Description: "d", RunInBackground: true})
 	require.NoError(t, err)
 	resp, err := tool.Run(sessionCtx(t, "s"), fantasy.ToolCall{ID: "1", Name: BashToolName, Input: string(input)})
@@ -563,9 +563,9 @@ func TestJobReports(t *testing.T) {
 		jobs := NewBackgroundJobs(new(int), nil, nil)
 		reply, _ := startBackground(t, jobs, slowJob)
 		require.NotContains(t, reply, "job-report")
-		require.NotContains(t, bashDescription(&config.Attribution{}, "m", nil, false, shell.CoreutilsTurtle), "job-report")
+		require.NotContains(t, bashDescription(&config.Attribution{}, "m", nil, false, shell.CoreutilsTurtle, false), "job-report")
 		require.NotContains(t, jobOutputToolDescription(false), "job-report")
-		require.Contains(t, bashDescription(&config.Attribution{}, "m", nil, true, shell.CoreutilsTurtle), "job-report")
+		require.Contains(t, bashDescription(&config.Attribution{}, "m", nil, true, shell.CoreutilsTurtle, false), "job-report")
 		require.Contains(t, jobOutputToolDescription(true), "job-report")
 		require.NotContains(t, jobOutputToolDescription(true), "when you need the job's result", "the two descriptions do not mix")
 	})

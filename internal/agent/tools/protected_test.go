@@ -37,7 +37,7 @@ func TestToolsRefuseProtectedFiles(t *testing.T) {
 		WriteToolName: NewWriteTool(nil, perms, history, tracker, workingDir),
 		EditToolName:  NewEditTool(nil, perms, history, tracker, workingDir),
 		BashToolName: NewBashTool(perms, workingDir, workingDir, &config.Attribution{}, "m",
-			config.DefaultMaxBackgroundJobs, shell.CoreutilsTurtle, nil, BackgroundJobs{}, nil),
+			config.DefaultMaxBackgroundJobs, shell.CoreutilsTurtle, nil, BackgroundJobs{}, nil, false),
 	}
 
 	cases := []struct {

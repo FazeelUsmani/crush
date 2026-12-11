@@ -29,6 +29,8 @@ Boolean Keys:
                                  git configuration (default true)
   save-plans                     save finished plans to .crush/plans
                                  (default true)
+  compact-prompt                 use the compact coder prompt; false restores
+                                 the full one (default true)
   cache-warming                  keep the prompt cache warm during long tool
                                  runs (default false)
   metrics                        send anonymous usage metrics
@@ -141,6 +143,7 @@ Option keys are kebab-case in `crushrc` and snake_case under `options` in
 | `option progress`                    | `options.progress`                          |
 | `option pinentry-integrated`         | `options.pinentry_integrated`               |
 | `option save-plans`                 | `options.save_plans`                        |
+| `option compact-prompt`             | `options.compact_prompt`                    |
 | `option cache-warming`               | `options.cache_warming`                     |
 | `option metrics false`               | `options.disable_metrics: true`             |
 | `option auto-summarize false`        | `options.disable_auto_summarize: true`      |
