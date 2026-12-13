@@ -1414,7 +1414,6 @@ func allToolNames() []string {
 		"terminal",
 		"download",
 		"edit",
-		"multiedit",
 		"lsp_diagnostics",
 		"lsp_references",
 		"lsp_restart",

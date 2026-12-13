@@ -33,10 +33,9 @@ func TestToolsRefuseProtectedFiles(t *testing.T) {
 	perms.SetPermissionMode(permission.PermissionModeSysadmin)
 	history, tracker := &mockHistoryService{}, mockFileTrackerService{}
 	tools := map[string]fantasy.AgentTool{
-		ViewToolName:      NewViewTool(nil, perms, mockFileTracker{}, nil, workingDir),
-		WriteToolName:     NewWriteTool(nil, perms, history, tracker, workingDir),
-		EditToolName:      NewEditTool(nil, perms, history, tracker, workingDir),
-		MultiEditToolName: NewMultiEditTool(nil, perms, history, tracker, workingDir),
+		ViewToolName:  NewViewTool(nil, perms, mockFileTracker{}, nil, workingDir),
+		WriteToolName: NewWriteTool(nil, perms, history, tracker, workingDir),
+		EditToolName:  NewEditTool(nil, perms, history, tracker, workingDir),
 		BashToolName: NewBashTool(perms, workingDir, workingDir, &config.Attribution{}, "m",
 			config.DefaultMaxBackgroundJobs, shell.CoreutilsTurtle, nil, BackgroundJobs{}, nil),
 	}
@@ -52,7 +51,7 @@ func TestToolsRefuseProtectedFiles(t *testing.T) {
 		{"write", WriteToolName, WriteParams{FilePath: creds, Content: "{}"}},
 		{"write via symlink", WriteToolName, WriteParams{FilePath: "link.json", Content: "{}"}},
 		{"edit", EditToolName, EditParams{FilePath: creds, OldString: "secret", NewString: "x"}},
-		{"multiedit", MultiEditToolName, MultiEditParams{FilePath: creds, Edits: []MultiEditOperation{{OldString: "secret", NewString: "x"}}}},
+		{"edit batch", EditToolName, EditParams{FilePath: creds, Edits: []MultiEditOperation{{OldString: "secret", NewString: "x"}}}},
 		{"bash", BashToolName, BashParams{Command: "cat " + shellPath(creds), Description: "read"}},
 		{"bash redirect", BashToolName, BashParams{Command: "echo '{}' > " + shellPath(creds), Description: "write"}},
 	}

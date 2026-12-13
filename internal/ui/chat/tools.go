@@ -304,10 +304,8 @@ func NewToolMessageItem(
 		item = NewViewToolMessageItem(sty, toolCall, result, canceled)
 	case tools.WriteToolName:
 		item = NewWriteToolMessageItem(sty, toolCall, result, canceled)
-	case tools.EditToolName:
+	case tools.EditToolName, tools.MultiEditToolName:
 		item = NewEditToolMessageItem(sty, toolCall, result, canceled)
-	case tools.MultiEditToolName:
-		item = NewMultiEditToolMessageItem(sty, toolCall, result, canceled)
 	case tools.GlobToolName:
 		item = NewGlobToolMessageItem(sty, toolCall, result, canceled)
 	case tools.GrepToolName:
@@ -1422,31 +1420,6 @@ func formatNonZero(value int) string {
 	return fmt.Sprintf("%d", value)
 }
 
-// toolOutputMultiEditDiffContent renders a successful multiedit's diff.
-func toolOutputMultiEditDiffContent(sty *styles.Styles, file string, meta tools.MultiEditResponseMetadata, width int, expanded bool) string {
-	bodyWidth := width - toolBodyLeftPaddingTotal
-
-	formatter := common.DiffFormatter(sty).
-		Before(file, meta.OldContent).
-		After(file, meta.NewContent).
-		Width(bodyWidth)
-
-	// Use split view for wide terminals.
-	if width > maxTextWidth {
-		formatter = formatter.Split()
-	}
-
-	formatted, hidden := renderToolDiff(formatter, expanded)
-	if hidden > 0 {
-		truncMsg := sty.Tool.DiffTruncation.
-			Width(bodyWidth).
-			Render(fmt.Sprintf(assistantMessageTruncateFormat, hidden))
-		formatted = truncMsg + "\n" + formatted
-	}
-
-	return sty.Tool.Body.Render(formatted)
-}
-
 // roundedTree styles a tool tree so multiline children stay aligned: the
 // enumerator draws each branch and the indenter continues it down the child's
 // wrapped lines. They share one width because the continuation bar only lines
@@ -1603,18 +1576,14 @@ func (t *baseToolMessageItem) formatParametersForCopy() string {
 			}
 			return strings.Join(parts, "\n")
 		}
-	case tools.EditToolName:
+	case tools.EditToolName, tools.MultiEditToolName:
 		var params tools.EditParams
 		if json.Unmarshal([]byte(t.toolCall.Input), &params) == nil {
-			return fmt.Sprintf("**File:** %s", fsext.PrettyPath(params.FilePath))
-		}
-	case tools.MultiEditToolName:
-		var params tools.MultiEditParams
-		if json.Unmarshal([]byte(t.toolCall.Input), &params) == nil {
-			var parts []string
-			parts = append(parts, fmt.Sprintf("**File:** %s", fsext.PrettyPath(params.FilePath)))
-			parts = append(parts, fmt.Sprintf("**Edits:** %d", len(params.Edits)))
-			return strings.Join(parts, "\n")
+			file := fmt.Sprintf("**File:** %s", fsext.PrettyPath(params.FilePath))
+			if len(params.Edits) > 0 {
+				return fmt.Sprintf("%s\n**Edits:** %d", file, len(params.Edits))
+			}
+			return file
 		}
 	case tools.WriteToolName:
 		var params tools.WriteParams
@@ -1779,10 +1748,8 @@ func (t *baseToolMessageItem) formatResultForCopy() string {
 		return t.formatBashResultForCopy()
 	case tools.ViewToolName:
 		return t.formatViewResultForCopy()
-	case tools.EditToolName:
+	case tools.EditToolName, tools.MultiEditToolName:
 		return t.formatEditResultForCopy()
-	case tools.MultiEditToolName:
-		return t.formatMultiEditResultForCopy()
 	case tools.WriteToolName:
 		return t.formatWriteResultForCopy()
 	case tools.FetchToolName:
@@ -1906,40 +1873,6 @@ func (t *baseToolMessageItem) formatEditResultForCopy() string {
 
 	var result strings.Builder
 
-	if meta.OldContent != "" || meta.NewContent != "" {
-		fileName := params.FilePath
-		if fileName != "" {
-			fileName = fsext.PrettyPath(fileName)
-		}
-		diffContent, additions, removals := diff.GenerateDiff(meta.OldContent, meta.NewContent, fileName)
-
-		fmt.Fprintf(&result, "Changes: +%d -%d\n", additions, removals)
-		result.WriteString("```diff\n")
-		result.WriteString(diffContent)
-		result.WriteString("\n```")
-	}
-
-	return result.String()
-}
-
-// formatMultiEditResultForCopy formats multi-edit tool results for clipboard.
-func (t *baseToolMessageItem) formatMultiEditResultForCopy() string {
-	if t.result == nil || t.result.Metadata == "" {
-		if t.result != nil {
-			return t.result.Content
-		}
-		return ""
-	}
-
-	var meta tools.MultiEditResponseMetadata
-	if json.Unmarshal([]byte(t.result.Metadata), &meta) != nil {
-		return t.result.Content
-	}
-
-	var params tools.MultiEditParams
-	json.Unmarshal([]byte(t.toolCall.Input), &params)
-
-	var result strings.Builder
 	if meta.OldContent != "" || meta.NewContent != "" {
 		fileName := params.FilePath
 		if fileName != "" {
