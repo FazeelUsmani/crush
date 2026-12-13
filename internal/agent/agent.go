@@ -154,17 +154,8 @@ type SessionAgentCall struct {
 	// fantasy retries the stream transparently. Returning an error
 	// surfaces the original auth error without retry.
 	OnAuthRefresh func(ctx context.Context, err *fantasy.ProviderError) error
-	// resumed marks a call re-queued after auto-compaction cut its turn
-	// short. Prompt stays the user's request; modelPrompt adds the note.
-	resumed bool
-}
-
-// modelPrompt is the prompt text the model and the transcript see.
-func (c SessionAgentCall) modelPrompt() string {
-	if !c.resumed {
-		return c.Prompt
-	}
-	return fmt.Sprintf("The previous session was interrupted because it got too long, the initial user request was: `%s`", c.Prompt)
+	// continuation is set when Crush queued this call again on its own.
+	continuation continuation
 }
 
 // filterToolsForChannel scopes the tool list for a turn. A channel-originated
@@ -1509,11 +1500,7 @@ func (a *sessionAgent) Run(ctx context.Context, call SessionAgentCall) (result *
 		case summarizeErr != nil:
 			return nil, summarizeErr
 		case len(currentAssistant.ToolCalls()) > 0:
-			existing, _ := a.messageQueue.Get(call.SessionID)
-			call.resumed = true
-			// The continuation is a new message, not the report.
-			call.Report = nil
-			a.messageQueue.Set(call.SessionID, append(existing, call))
+			a.enqueue(call.continueAs(continuationResumed))
 			continued = true
 		}
 	}
