@@ -22,24 +22,37 @@ const CrushInfoToolName = "crush_info"
 var crushInfoDescription string
 
 type CrushInfoParams struct {
-	Logs int `json:"logs,omitempty" description:"Also return this many recent log entries (max 100), to diagnose provider, tool, LSP, or MCP errors"`
+	Models bool `json:"models,omitempty" description:"Also list every model agent_dispatch can run a subagent on, by provider, with reasoning levels"`
+	Logs   int  `json:"logs,omitempty" description:"Also return this many recent log entries (max 100), to diagnose provider, tool, LSP, or MCP errors"`
 }
 
-func NewCrushInfoTool(
-	cfg *config.ConfigStore,
-	lspManager *lsp.Manager,
-	allSkills []*skills.Skill,
-	activeSkills []*skills.Skill,
-	skillTracker *skills.Tracker,
-	logFile string,
-) fantasy.AgentTool {
+// CrushInfoSources is where crush_info reads the state it reports.
+type CrushInfoSources struct {
+	LSP          *lsp.Manager
+	AllSkills    []*skills.Skill
+	ActiveSkills []*skills.Skill
+	SkillTracker *skills.Tracker
+	// LogFile backs the logs parameter.
+	LogFile string
+	// ModelCatalog backs the models parameter; nil when subagents are off.
+	ModelCatalog func() string
+}
+
+func NewCrushInfoTool(cfg *config.ConfigStore, src CrushInfoSources) fantasy.AgentTool {
 	return fantasy.NewAgentTool(
 		CrushInfoToolName,
 		crushInfoDescription,
 		func(ctx context.Context, params CrushInfoParams, _ fantasy.ToolCall) (fantasy.ToolResponse, error) {
-			info := buildCrushInfo(ctx, cfg, lspManager, allSkills, activeSkills, skillTracker)
+			info := buildCrushInfo(ctx, cfg, src.LSP, src.AllSkills, src.ActiveSkills, src.SkillTracker)
+			if params.Models {
+				catalog := "subagents are not available in this session"
+				if src.ModelCatalog != nil {
+					catalog = cmp.Or(src.ModelCatalog(), "no usable providers")
+				}
+				info += "\n[available models]\n" + catalog + "\n"
+			}
 			if params.Logs > 0 {
-				info += "\n[logs]\n" + runCrushLogs(logFile, params.Logs)
+				info += "\n[logs]\n" + runCrushLogs(src.LogFile, params.Logs)
 			}
 			return fantasy.NewTextResponse(info), nil
 		},
